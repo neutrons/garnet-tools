@@ -60,7 +60,10 @@ import argparse
 
 from garnet.reduction.ub import Optimization
 from garnet.reduction.resolution import ResolutionEllipsoid
-from garnet.utilities.absorption import AbsorptionEllipsoid
+from garnet.utilities.absorption import (
+    AbsorptionEllipsoid,
+    attenuation_coefficient,
+)
 
 # powder shells: the log local background per unit normalization of each
 # reflection is compared with a smooth trend in wavelength and scattering
@@ -276,22 +279,11 @@ class AbsorptionCorrection:
     def set_shape(self):
         self.UB = mtd[self.peaks].sample().getOrientedLattice().getUB().copy()
 
-        u = np.dot(self.UB, self.u_vector)
-        v = np.dot(self.UB, self.v_vector)
-
-        u /= np.linalg.norm(u)
-
-        w = np.cross(u, v)
-        w /= np.linalg.norm(w)
-
-        v = np.cross(w, u)
-
-        T = np.column_stack([v, w, u])
-
-        gon = mtd[self.peaks].run().getGoniometer()
-
-        gon.setR(T)
-        self.gamma, self.beta, self.alpha = gon.getEulerAngles("ZYX")
+        self.alpha, self.beta, self.gamma = (
+            AbsorptionEllipsoid.orientation_angles(
+                self.UB, self.u_vector, self.v_vector
+            )
+        )
 
         if self.params is not None:
             self.shapestl = os.path.splitext(self.filename)[0] + ".stl"
@@ -461,12 +453,12 @@ class AbsorptionCorrection:
 
         mu_s = n * sigma_s
         mu_a = n * sigma_a
+        mu_i = n * mat.incohScatterXSection()
 
-        mu = mat.numberDensityEffective * (
-            mat.totalScatterXSection() + mat.absorbXSection(1.8)
-        )
+        # as corrected for: true absorption and incoherent scattering
+        mu = float(attenuation_coefficient(mat, 1.8)[0])
 
-        self.mu = mu  # linear absorption coefficient at 1.8 A, in cm^-1
+        self.mu = mu  # linear attenuation coefficient at 1.8 A, in cm^-1
 
         lines = [
             "{}\n".format(self.chemical_formula),
@@ -476,6 +468,8 @@ class AbsorptionCorrection:
             "scattering cross section: {:.4f} barn\n".format(sigma_s),
             "linear absorption coefficient: {:.4f} 1/cm\n".format(mu_a),
             "linear scattering coefficient: {:.4f} 1/cm\n".format(mu_s),
+            "linear incoherent coefficient: {:.4f} 1/cm\n".format(mu_i),
+            "linear attenuation coefficient: {:.4f} 1/cm\n".format(mu),
             "absorption parameter: {:.4f} \n".format(mu * r),
             "total atoms: {:.4f}\n".format(N),
             "molar mass: {:.4f} g/mol\n".format(M),
@@ -506,7 +500,6 @@ class AbsorptionCorrection:
         )
 
         mat = mtd[self.peaks].sample().getMaterial()
-        n = mat.numberDensityEffective
 
         thickness, width, height = np.array(self.params) / 10.0  # mm -> cm
 
@@ -523,12 +516,7 @@ class AbsorptionCorrection:
             ri_hat.append(peak.getSourceDirectionSampleFrame())
             sf_hat.append(peak.getDetectorDirectionSampleFrame())
 
-        lamdas = np.array(lamdas)
-
-        mu = n * (
-            mat.totalScatterXSection()
-            + np.array([mat.absorbXSection(lamda) for lamda in lamdas])
-        )
+        mu = attenuation_coefficient(mat, lamdas)
 
         T, Tbar = self.absorption_ellipsoid.correction(
             coeffs, mu, np.array(ri_hat), np.array(sf_hat)

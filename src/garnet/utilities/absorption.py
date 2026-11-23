@@ -3,6 +3,36 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 
+def attenuation_coefficient(material, lamdas):
+    """
+    Linear attenuation coefficient of each wavelength, from true absorption
+    and incoherent scattering. Coherent scattering is left out: its Bragg
+    part is extinction, modeled separately.
+
+    Parameters
+    ----------
+    material : Material
+        Mantid material of the sample.
+    lamdas : array-like
+        Wavelengths, in Angstroms.
+
+    Returns
+    -------
+    mu : ndarray
+        Attenuation coefficient of each wavelength, in 1/cm (number density
+        in 1/A^3 times cross section in barn).
+
+    """
+
+    n = material.numberDensityEffective
+    sigma_inc = material.incohScatterXSection()
+    sigma_abs = np.array(
+        [material.absorbXSection(lamda) for lamda in np.atleast_1d(lamdas)]
+    )
+
+    return n * (sigma_inc + sigma_abs)
+
+
 class AbsorptionEllipsoid:
     """
     Analytical absorption correction for an ellipsoidal sample shape.
@@ -13,10 +43,10 @@ class AbsorptionEllipsoid:
     analytically per orientation .
     """
 
-    def __init__(self, N=100, seed=42, beta=3):
+    def __init__(self, N=1000, seed=42, beta=3):
         self.prepare_absorption_table(N=N, seed=seed, beta=beta)
 
-    def prepare_absorption_table(self, N=100, seed=42, beta=3):
+    def prepare_absorption_table(self, N=1000, seed=42, beta=3):
         rng = np.random.default_rng(seed)
 
         v = rng.normal(size=(N, 3))
@@ -31,6 +61,47 @@ class AbsorptionEllipsoid:
         self.sample_points = p.astype(np.float32)
         self.sample_weights = w.astype(np.float32)
         self.N_mc = N
+
+    @staticmethod
+    def orientation_angles(UB, u_vector, v_vector):
+        """
+        Euler angles of an ellipsoid whose thickness is along the reciprocal
+        lattice vector `u_vector` and whose width is along `v_vector`, made
+        orthogonal to it, in the sample frame.
+
+        Parameters
+        ----------
+        UB : ndarray
+            UB matrix.
+        u_vector, v_vector : array-like
+            Thickness and width directions, as reciprocal lattice vectors.
+
+        Returns
+        -------
+        alpha, beta, gamma : float
+            Angles in degrees about x, y and z, the intrinsic "ZYX" rotation
+            of `calculate_ellipsoid_surface`.
+
+        """
+
+        u = np.dot(UB, u_vector)
+        v = np.dot(UB, v_vector)
+
+        u = u / np.linalg.norm(u)
+
+        w = np.cross(u, v)
+        w = w / np.linalg.norm(w)
+
+        v = np.cross(w, u)
+
+        # columns are the width, height and thickness axes
+        T = np.column_stack([v, w, u])
+
+        gamma, beta, alpha = Rotation.from_matrix(T).as_euler(
+            "ZYX", degrees=True
+        )
+
+        return alpha, beta, gamma
 
     def ellipsoid_parameters(self, coeffs):
         alpha, beta, gamma, vol, ratio_b, ratio_c = coeffs
@@ -89,9 +160,22 @@ class AbsorptionEllipsoid:
 
         return A, Tbar
 
-    def correction(self, coeffs, mu, ri_hat, sf_hat):
+    def correction(self, coeffs, mu, ri_hat, sf_hat, chunk=2000):
         """
-        Absorption factor and Tbar for every peak, given the ellipsoid..
+        Absorption factor and Tbar for every peak, given the ellipsoid.
+
+        Parameters
+        ----------
+        coeffs : array-like
+            Euler angles, volume and width and height to thickness ratios.
+        mu : array-like
+            Attenuation coefficient of each peak, in 1/cm.
+        ri_hat, sf_hat : array-like
+            Directions to the source and to the detector of each peak, in
+            the sample frame.
+        chunk : int, optional
+            Peaks evaluated at once, which bounds the memory used. The
+            default is 2000.
 
         Returns
         -------
@@ -107,14 +191,17 @@ class AbsorptionEllipsoid:
         yQ = y @ Q
         cquad = np.einsum("ij,ij->i", yQ, y) - 1.0
 
-        A, Tbar = self._absorption_factors(
-            np.asarray(mu, dtype=np.float32),
-            Q,
-            yQ,
-            cquad,
-            np.asarray(ri_hat),
-            np.asarray(sf_hat),
-        )
+        mu = np.asarray(mu, dtype=np.float32)
+        ri_hat = np.asarray(ri_hat, dtype=np.float32)
+        sf_hat = np.asarray(sf_hat, dtype=np.float32)
+
+        A = np.empty(len(mu))
+        Tbar = np.empty(len(mu))
+        for i in range(0, len(mu), chunk):
+            j = slice(i, i + chunk)
+            A[j], Tbar[j] = self._absorption_factors(
+                mu[j], Q, yQ, cquad, ri_hat[j], sf_hat[j]
+            )
 
         T = np.clip(A, 1e-8, None)
         return T, Tbar

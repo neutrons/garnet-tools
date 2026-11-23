@@ -38,12 +38,23 @@ from mantid.geometry import (
 from mantid.kernel import Atom, MaterialBuilder, V3D
 
 from garnet.plots.crystal import CrystalStructurePlot
-from garnet.utilities.absorption import AbsorptionEllipsoid
+from garnet.utilities.absorption import (
+    AbsorptionEllipsoid,
+    attenuation_coefficient,
+)
 
 
 class NuclearStructureRefinement:
     def __init__(
-        self, cell, space_group, sites, filename, parameters=None, twin_laws=None
+        self,
+        cell,
+        space_group,
+        sites,
+        filename,
+        parameters=None,
+        twin_laws=None,
+        u_vector=None,
+        v_vector=None,
     ):
         self.sites = []
         for site in sites:
@@ -76,6 +87,11 @@ class NuclearStructureRefinement:
         self.thickness = 0.001
         self.width = 0.001
         self.height = 0.001
+
+        # the starting orientation of the sample: its thickness along the
+        # reciprocal lattice vector u, its width along v
+        self.u_vector = [0, 0, 1] if u_vector is None else u_vector
+        self.v_vector = [1, 0, 0] if v_vector is None else v_vector
 
         if parameters is not None:
             self.update_sample(parameters)
@@ -493,10 +509,14 @@ class NuclearStructureRefinement:
 
         angles = ["alpha", "beta", "gamma"]
 
+        values = AbsorptionEllipsoid.orientation_angles(
+            self.UB, self.u_vector, self.v_vector
+        )
+
         for i in range(3):
             params.add(
                 "coeff_{}".format(angles[i]),
-                value=0.0,
+                value=values[i],
                 min=-180,
                 max=180,
             )
@@ -1777,11 +1797,7 @@ class NuclearStructureRefinement:
 
             G.append(R)
 
-        material = self.material
-        n = material.numberDensityEffective
-        # sigma_tot = material.totalScatterXSection()
-        sigma_abs = [material.absorbXSection(lamda) for lamda in lamdas]
-        mu = n * np.array(sigma_abs)
+        mu = attenuation_coefficient(self.material, lamdas)
 
         self.lamda = np.array(lamdas)
         self.two_theta = np.array(two_thetas)
@@ -2032,11 +2048,7 @@ class NuclearStructureRefinement:
         return scales
 
     def initialize_correction(self, model="type II"):
-        material = self.material
-        n = material.numberDensityEffective
-        # sigma_tot = material.totalScatterXSection()
-        sigma_abs = [material.absorbXSection(lamda) for lamda in self.lamda]
-        self.mu = n * np.array(sigma_abs)
+        self.mu = attenuation_coefficient(self.material, self.lamda)
         self.model = model.lower() if type(model) == str else "none"
         self.c1 = self.f1[self.model](self.two_theta)
         self.c2 = self.f2[self.model](self.two_theta)

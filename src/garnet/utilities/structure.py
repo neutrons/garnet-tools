@@ -14,6 +14,7 @@ import numpy as np
 from garnet.utilities.reflections import AbsorptionCorrection, Peaks
 from garnet.utilities.refinement import NuclearStructureRefinement
 from garnet.utilities.macromolecular import Macromolecular
+from garnet.utilities.absorption import attenuation_coefficient
 
 from garnet.reduction.plan import ReductionPlan
 from garnet.reduction.integration import Integration
@@ -168,6 +169,8 @@ class StructureAnalysis:
             self.filename,
             self.parameters,
             twin_laws=self.twin_laws,
+            u_vector=self.uvector,
+            v_vector=self.vvector,
         )
         nuclear.extract_info()
         nuclear.refine(
@@ -183,10 +186,8 @@ class StructureAnalysis:
         self.parameters = nuclear.parameters
         self.chemical_formula, self.z = nuclear.chemical_formula_z_parameter()
 
-        mat = nuclear.material
-        self.mu = mat.numberDensityEffective * (
-            mat.totalScatterXSection() + mat.absorbXSection(1.8)
-        )
+        # as corrected for, at 1.8 Angstroms
+        self.mu = float(attenuation_coefficient(nuclear.material, 1.8)[0])
         self.correction_type = "ellipsoid (refined)"
 
 

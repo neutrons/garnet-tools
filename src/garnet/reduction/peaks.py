@@ -1755,6 +1755,106 @@ class PeaksModel:
 
         return mtd[shaped].getNumberPeaks()
 
+    def copy_peak_subset(self, peaks, subset, indices):
+        """
+        Copy only some of the peaks, in their order.
+
+        Parameters
+        ----------
+        peaks : str
+            Name of peaks table.
+        subset : str
+            Name of the copy.
+        indices : list of int
+            Peaks to keep.
+
+        Returns
+        -------
+        n : int
+            Number of peaks copied.
+
+        """
+
+        CloneWorkspace(InputWorkspace=peaks, OutputWorkspace=subset)
+
+        keep = set(indices)
+        drop = [
+            i for i in range(mtd[subset].getNumberPeaks()) if i not in keep
+        ]
+        if drop:
+            mtd[subset].removePeaks(drop)
+
+        return mtd[subset].getNumberPeaks()
+
+    def squared_structure_factors(self, peaks, space_group, scatterers, twins):
+        """
+        Each peak's squared structure factor from a structure on the peaks'
+        lattice, averaged over twin domains. Satellites and unindexed peaks
+        are taken as absent.
+
+        Parameters
+        ----------
+        peaks : str
+            Name of peaks table.
+        space_group : str
+            Space group symbol.
+        scatterers : list of str
+            Each site as "atom x y z occupancy U_iso".
+        twins : list of 3x3 arrays
+            Twin laws, mapping each peak's hkl to a domain's, the identity
+            included.
+
+        Returns
+        -------
+        F2 : ndarray or None
+            Squared structure factor of each peak; None if the structure is
+            not valid.
+
+        """
+
+        ws = mtd[peaks]
+        ol = ws.sample().getOrientedLattice()
+        cell = " ".join(
+            str(v)
+            for v in (
+                ol.a(),
+                ol.b(),
+                ol.c(),
+                ol.alpha(),
+                ol.beta(),
+                ol.gamma(),
+            )
+        )
+
+        try:
+            structure = CrystalStructure(
+                cell, space_group, "; ".join(scatterers)
+            )
+            generator = ReflectionGenerator(structure)
+        except (RuntimeError, ValueError) as e:
+            print("Structure factors not used: {}".format(e))
+            return None
+
+        n_peaks = ws.getNumberPeaks()
+        hkls, owners = [], []
+        for i in range(n_peaks):
+            peak = ws.getPeak(i)
+            hkl = np.array(peak.getIntHKL())
+            if np.any(np.array(peak.getIntMNP()) != 0) or not hkl.any():
+                continue
+            # each domain contributes the reflection it puts at this peak
+            for T in twins:
+                h = T @ hkl
+                if np.allclose(h, np.round(h), atol=1e-3):
+                    hkls.append(V3D(*np.round(h)))
+                    owners.append(i)
+
+        F2 = np.zeros(n_peaks)
+        if hkls:
+            np.add.at(F2, owners, generator.getFsSquared(hkls))
+
+        return F2 / len(twins)
+
     def remove_unindexed_peaks(self, peaks):
         """
         Filter out unindexes peaks.
@@ -2103,6 +2203,24 @@ class PeakModel:
         peak = mtd[self.peaks].getPeak(no)
 
         return peak.getGoniometerMatrix()
+
+    def get_lab_Q(self, no):
+        """
+        Momentum transfer of the peak in the lab frame.
+
+        Parameters
+        ----------
+        no : int
+            Peak index number.
+
+        Returns
+        -------
+        Q : 1d-array
+            Q-lab vector.
+
+        """
+
+        return np.array(mtd[self.peaks].getPeak(no).getQLabFrame())
 
     def get_projection_matrix(self, no):
         two_theta, az_phi = self.get_angles(no)

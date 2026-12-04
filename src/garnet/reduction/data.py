@@ -237,6 +237,14 @@ class BaseDataModel:
     def workspace_exists(self, ws):
         return ws if mtd.doesExist(ws) else None
 
+    def clear_workspaces(self):
+        """
+        Remove every workspace.
+
+        """
+
+        mtd.clear()
+
     def update_raw_path(self, plan):
         """
         Set additional parameters for data file.

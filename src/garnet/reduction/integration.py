@@ -6,7 +6,6 @@ import subprocess
 import traceback
 import numpy as np
 
-from mantid.simpleapi import mtd
 from mantid import config
 
 config["Q.convention"] = "Crystallography"
@@ -55,6 +54,11 @@ _MAX_SUPPORT_LOSS = 0.15
 
 # isotropic displacement parameter of sites given without one (A^2)
 _DEFAULT_UISO = 0.005
+
+# center-only refinement: at most this many fits per peak, stopping once no
+# center moves by more than the tolerance (1/A)
+_CENTER_ITERATIONS = 5
+_CENTER_TOLERANCE = 2e-3
 
 INTEGRATION = os.path.abspath(__file__)
 directory = os.path.dirname(INTEGRATION)
@@ -205,6 +209,8 @@ class Integration(PeakProjection):
 
         data = DataModel(beamlines[self.plan["Instrument"]])
         data.update_raw_path(self.plan)
+
+        self.data = data
 
         peaks = PeaksModel()
 
@@ -516,7 +522,7 @@ class Integration(PeakProjection):
 
         # ---
 
-        mtd.clear()
+        data.clear_workspaces()
 
         return result_file
 
@@ -552,7 +558,7 @@ class Integration(PeakProjection):
         )
 
         # quick integration makes no MD, so the goniometers are the events'
-        gon_ws = md if mtd.doesExist(md) else data
+        gon_ws = md if self.data.workspace_exists(md) else data
         self.predict_add_satellite_peaks(
             peaks_ws, gon_ws, lamda_min, lamda_max
         )
@@ -581,11 +587,11 @@ class Integration(PeakProjection):
         if source != peaks_ws:
             ub.copy_UB(peaks_ws)
         ub.copy_UB(data)
-        if mtd.doesExist(md):
+        if self.data.workspace_exists(md):
             ub.copy_UB(md)
 
         if source != peaks_ws:
-            mtd.remove(source)
+            PeaksModel().delete_peaks(source)
 
     def optimize_peaks(
         self, data, md, peaks_ws, centering, cell, run, reindex=False, tol=0.15
@@ -1118,7 +1124,7 @@ class Integration(PeakProjection):
         r_max = r_cut / np.cbrt(3)
 
         radii, directions = [], []
-        for i in range(mtd[peaks_ws].getNumberPeaks()):
+        for i in range(PeakModel(peaks_ws).get_number_peaks()):
             if res is not None and res.model is not None:
                 # S = V diag(r^2) V^T, in Q-lab
                 r2, V = np.linalg.eigh(res.predict_lab_S(i))
@@ -1175,10 +1181,9 @@ class Integration(PeakProjection):
         # without a structure, no input intensities, so no expectation
         F2 = self.expected_structure_factors(peaks_ws)
         peak = PeakModel(peaks_ws)
-        ws = mtd[peaks_ws]
-        for i in range(ws.getNumberPeaks()):
-            ws.getPeak(i).setIntensity(0.0 if F2 is None else F2[i])
-            ws.getPeak(i).setSigmaIntensity(0.0)
+        n_peaks = peak.get_number_peaks()
+        for i in range(n_peaks):
+            peak.set_peak_intensity(i, 0.0 if F2 is None else F2[i], 0.0)
 
         with self.timer.section("IntegratePeaksShapeMD refining shapes"):
             diagnostics = peaks.integrate_peaks_normalized(
@@ -1210,76 +1215,100 @@ class Integration(PeakProjection):
                     len(kept),
                 )
 
+        if diagnostics is None:
+            for i in range(n_peaks):
+                peak.clear_peak_shape(i)
+            print("refined 0 peak shapes")
+            return
+
+        # each peak's ellipsoid (standard deviations and Q-lab axes): the
+        # refined one if its shape was refined, its prior one otherwise
+        adjusted = [d["shape_adjusted"] for d in diagnostics]
+        sigmas = [
+            d["sigmas"] if a else r / scale
+            for d, a, r in zip(diagnostics, adjusted, radii)
+        ]
+        axes = [
+            d["directions"] if a else V
+            for d, a, V in zip(diagnostics, adjusted, directions)
+        ]
+
         # with AdjustShape, IntegratePeaksShapeMD moves only the centers of
-        # the peaks whose shapes it refines; the rest are fitted again with
-        # their prior shapes held, so that their centers alone are refined
-        # (by at most their smallest standard deviation)
-        offsets = {}
-        if diagnostics is not None:
-            kept = [
-                i
-                for i in range(ws.getNumberPeaks())
-                if not diagnostics[i]["shape_adjusted"]
-            ]
-            if kept:
-                with self.timer.section("IntegratePeaksShapeMD centers"):
-                    offsets = self.refine_peak_centers(
-                        peaks,
-                        data_ws,
-                        peaks_ws,
-                        kept,
-                        radii,
-                        directions,
-                        r_cut,
-                        scale,
-                    )
+        # the peaks whose shapes it refines
+        for i in range(n_peaks):
+            peak.clear_peak_shape(i)
+            if adjusted[i]:
+                self.shift_peak_center(peak, i, diagnostics[i]["offset"])
 
-        n_refined = n_recentered = 0
-        for i in range(ws.getNumberPeaks()):
-            if diagnostics is None:
-                peak.clear_peak_shape(i)
+        # with their shapes held, it refines the centers alone, but moves
+        # each by at most its smallest standard deviation in a fit: the
+        # fits are repeated from the moved centers until they settle
+        with self.timer.section("IntegratePeaksShapeMD centers"):
+            moved = set(i for i in range(n_peaks) if adjusted[i])
+            for _ in range(_CENTER_ITERATIONS):
+                offsets = self.refine_peak_centers(
+                    peaks, data_ws, peaks_ws, sigmas, axes, r_cut
+                )
+                for i, offset in offsets.items():
+                    if self.shift_peak_center(peak, i, offset):
+                        moved.add(i)
+                shifts = [np.linalg.norm(o) for o in offsets.values()]
+                if not shifts or max(shifts) < _CENTER_TOLERANCE:
+                    break
+
+        n_refined = 0
+        for i in range(n_peaks):
+            if not adjusted[i]:
                 continue
 
-            diag = diagnostics[i]
-            R = ws.getPeak(i).getGoniometerMatrix()
-
-            if not diag["shape_adjusted"]:
-                peak.clear_peak_shape(i)
-                offset = offsets.get(i)
-                if offset is not None:
-                    Q = np.array(ws.getPeak(i).getQLabFrame()) + offset
-                    c0, c1, c2 = R.T @ Q
-                    if peak.set_peak_center(i, c0, c1, c2):
-                        n_recentered += 1
-                continue
-
-            Q = np.array(ws.getPeak(i).getQLabFrame()) + diag["offset"]
-            c0, c1, c2 = R.T @ Q
-            r0, r1, r2 = diag["sigmas"] * scale
-            v0, v1, v2 = (R.T @ diag["directions"]).T.tolist()
+            R = peak.get_goniometer_matrix(i)
+            c0, c1, c2 = R.T @ peak.get_lab_Q(i)
+            r0, r1, r2 = sigmas[i] * scale
+            v0, v1, v2 = (R.T @ axes[i]).T.tolist()
 
             peak.set_peak_shape(i, c0, c1, c2, r0, r1, r2, v0, v1, v2)
             n_refined += 1
 
         print(
-            "refined {} peak shapes, re-centered {} more peaks".format(
-                n_refined, n_recentered
+            "refined {} peak shapes, re-centered {} peaks".format(
+                n_refined, len(moved)
             )
         )
 
+    def shift_peak_center(self, peak, no, offset):
+        """
+        Move a peak's center by an offset.
+
+        Parameters
+        ----------
+        peak : PeakModel
+            Peak model of the table.
+        no : int
+            Peak index number.
+        offset : array-like
+            Q-lab offset.
+
+        Returns
+        -------
+        moved : bool
+            Whether the peak was moved.
+
+        """
+
+        offset = np.asarray(offset, dtype=float)
+        if not np.all(np.isfinite(offset)) or not np.any(offset != 0):
+            return False
+
+        R = peak.get_goniometer_matrix(no)
+        c0, c1, c2 = R.T @ (peak.get_lab_Q(no) + offset)
+
+        return peak.set_peak_center(no, c0, c1, c2)
+
     def refine_peak_centers(
-        self,
-        peaks,
-        data_ws,
-        peaks_ws,
-        indices,
-        radii,
-        directions,
-        r_cut,
-        scale,
+        self, peaks, data_ws, peaks_ws, sigmas, axes, r_cut
     ):
         """
-        Refine the centers of some peaks with their shapes held, on a copy
+        Refine the centers of the peaks with their shapes held, on a copy
         of the peaks table.
 
         Parameters
@@ -1290,15 +1319,11 @@ class Integration(PeakProjection):
             Name of the event workspace.
         peaks_ws : str
             Name of peaks table.
-        indices : list of int
-            Peaks to re-center.
-        radii, directions : list
-            Each peak's (all peaks') prior ellipsoid, as from
-            `model_ellipsoids`.
+        sigmas, axes : list
+            Each peak's ellipsoid: standard deviations and principal axes
+            (columns) in Q-lab.
         r_cut : float
             Radius of the region around each peak.
-        scale : float
-            Containment radius of a standard deviation.
 
         Returns
         -------
@@ -1308,25 +1333,16 @@ class Integration(PeakProjection):
 
         """
 
-        from mantid.simpleapi import (
-            CloneWorkspace,
-            DeleteTableRows,
-            DeleteWorkspace,
-        )
+        n_peaks = len(sigmas)
 
         subset = peaks_ws + "_centers"
-        CloneWorkspace(InputWorkspace=peaks_ws, OutputWorkspace=subset)
-        drop = sorted(
-            set(range(mtd[peaks_ws].getNumberPeaks())) - set(indices)
-        )
-        if drop:
-            DeleteTableRows(TableWorkspace=subset, Rows=drop)
+        peaks.copy_peak_subset(peaks_ws, subset, range(n_peaks))
 
         diagnostics = peaks.integrate_peaks_normalized(
             data_ws,
             subset,
-            [radii[i] / scale for i in indices],
-            [directions[i] for i in indices],
+            sigmas,
+            axes,
             r_cut,
             profile_fit=True,
             adjust_center=True,
@@ -1335,13 +1351,12 @@ class Integration(PeakProjection):
 
         offsets = {}
         if diagnostics is not None:
-            for i, diag in zip(indices, diagnostics):
+            for i, diag in enumerate(diagnostics):
                 offset = np.asarray(diag["offset"], dtype=float)
                 if np.all(np.isfinite(offset)) and np.any(offset != 0):
                     offsets[i] = offset
 
-        if mtd.doesExist(subset):
-            DeleteWorkspace(Workspace=subset)
+        peaks.delete_peaks(subset)
 
         return offsets
 
@@ -1371,23 +1386,7 @@ class Integration(PeakProjection):
         if not space_group or not sites:
             return None
 
-        from mantid.geometry import CrystalStructure, ReflectionGenerator
-        from mantid.kernel import V3D
         from garnet.reduction.crystallography import space_groups
-
-        ws = mtd[peaks_ws]
-        ol = ws.sample().getOrientedLattice()
-        cell = " ".join(
-            str(v)
-            for v in (
-                ol.a(),
-                ol.b(),
-                ol.c(),
-                ol.alpha(),
-                ol.beta(),
-                ol.gamma(),
-            )
-        )
 
         scatterers = []
         for site in sites:
@@ -1403,40 +1402,16 @@ class Integration(PeakProjection):
                 "{} {} {} {} {} {}".format(atom, x, y, z, occ, u_iso)
             )
 
-        try:
-            symbol = space_groups.get(str(space_group).replace(" ", ""))
-            structure = CrystalStructure(
-                cell, symbol or space_group, "; ".join(scatterers)
-            )
-            generator = ReflectionGenerator(structure)
-        except (RuntimeError, ValueError) as e:
-            print("Structure factors not used: {}".format(e))
-            return None
+        symbol = space_groups.get(str(space_group).replace(" ", ""))
 
         twins = [np.eye(3)]
         twins += [
             np.array(T, dtype=float) for T in material.get("TwinLaws") or []
         ]
 
-        n_peaks = ws.getNumberPeaks()
-        hkls, owners = [], []
-        for i in range(n_peaks):
-            peak = ws.getPeak(i)
-            hkl = np.array(peak.getIntHKL())
-            if np.any(np.array(peak.getIntMNP()) != 0) or not hkl.any():
-                continue
-            # each domain contributes the reflection it puts at this peak
-            for T in twins:
-                h = T @ hkl
-                if np.allclose(h, np.round(h), atol=1e-3):
-                    hkls.append(V3D(*np.round(h)))
-                    owners.append(i)
-
-        F2 = np.zeros(n_peaks)
-        if hkls:
-            np.add.at(F2, owners, generator.getFsSquared(hkls))
-
-        return F2 / len(twins)
+        return PeaksModel().squared_structure_factors(
+            peaks_ws, symbol or space_group, scatterers, twins
+        )
 
     def structure_factor_prior_scales(self, peaks_ws):
         """
@@ -1721,9 +1696,8 @@ class Integration(PeakProjection):
         ]
         I_counts = []
         for i, result in enumerate(results):
-            I_count = mtd[peaks_ws].getPeak(i).getIntensity()
+            I_count, s_count = peak.get_peak_intensity(i)
             I_counts.append(I_count)
-            s_count = mtd[peaks_ws].getPeak(i).getSigmaIntensity()
             I, sigma = result["intensity"], result["sigma"]
             hkl = "({:.0f},{:.0f},{:.0f})".format(*peak.get_hklmnp(i)[:3])
             lines.append(

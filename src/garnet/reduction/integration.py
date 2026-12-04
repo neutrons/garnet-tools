@@ -1210,14 +1210,48 @@ class Integration(PeakProjection):
                     len(kept),
                 )
 
-        n_refined = 0
+        # with AdjustShape, IntegratePeaksShapeMD moves only the centers of
+        # the peaks whose shapes it refines; the rest are fitted again with
+        # their prior shapes held, so that their centers alone are refined
+        # (by at most their smallest standard deviation)
+        offsets = {}
+        if diagnostics is not None:
+            kept = [
+                i
+                for i in range(ws.getNumberPeaks())
+                if not diagnostics[i]["shape_adjusted"]
+            ]
+            if kept:
+                with self.timer.section("IntegratePeaksShapeMD centers"):
+                    offsets = self.refine_peak_centers(
+                        peaks,
+                        data_ws,
+                        peaks_ws,
+                        kept,
+                        radii,
+                        directions,
+                        r_cut,
+                        scale,
+                    )
+
+        n_refined = n_recentered = 0
         for i in range(ws.getNumberPeaks()):
-            if diagnostics is None or not diagnostics[i]["shape_adjusted"]:
+            if diagnostics is None:
                 peak.clear_peak_shape(i)
                 continue
 
             diag = diagnostics[i]
             R = ws.getPeak(i).getGoniometerMatrix()
+
+            if not diag["shape_adjusted"]:
+                peak.clear_peak_shape(i)
+                offset = offsets.get(i)
+                if offset is not None:
+                    Q = np.array(ws.getPeak(i).getQLabFrame()) + offset
+                    c0, c1, c2 = R.T @ Q
+                    if peak.set_peak_center(i, c0, c1, c2):
+                        n_recentered += 1
+                continue
 
             Q = np.array(ws.getPeak(i).getQLabFrame()) + diag["offset"]
             c0, c1, c2 = R.T @ Q
@@ -1227,7 +1261,89 @@ class Integration(PeakProjection):
             peak.set_peak_shape(i, c0, c1, c2, r0, r1, r2, v0, v1, v2)
             n_refined += 1
 
-        print("refined {} peak shapes".format(n_refined))
+        print(
+            "refined {} peak shapes, re-centered {} more peaks".format(
+                n_refined, n_recentered
+            )
+        )
+
+    def refine_peak_centers(
+        self,
+        peaks,
+        data_ws,
+        peaks_ws,
+        indices,
+        radii,
+        directions,
+        r_cut,
+        scale,
+    ):
+        """
+        Refine the centers of some peaks with their shapes held, on a copy
+        of the peaks table.
+
+        Parameters
+        ----------
+        peaks : PeaksModel
+            Peaks model, to integrate with.
+        data_ws : str
+            Name of the event workspace.
+        peaks_ws : str
+            Name of peaks table.
+        indices : list of int
+            Peaks to re-center.
+        radii, directions : list
+            Each peak's (all peaks') prior ellipsoid, as from
+            `model_ellipsoids`.
+        r_cut : float
+            Radius of the region around each peak.
+        scale : float
+            Containment radius of a standard deviation.
+
+        Returns
+        -------
+        offsets : dict
+            Center offset (Q-lab) of each peak index whose fit found a
+            finite, nonzero one.
+
+        """
+
+        from mantid.simpleapi import (
+            CloneWorkspace,
+            DeleteTableRows,
+            DeleteWorkspace,
+        )
+
+        subset = peaks_ws + "_centers"
+        CloneWorkspace(InputWorkspace=peaks_ws, OutputWorkspace=subset)
+        drop = sorted(
+            set(range(mtd[peaks_ws].getNumberPeaks())) - set(indices)
+        )
+        if drop:
+            DeleteTableRows(TableWorkspace=subset, Rows=drop)
+
+        diagnostics = peaks.integrate_peaks_normalized(
+            data_ws,
+            subset,
+            [radii[i] / scale for i in indices],
+            [directions[i] for i in indices],
+            r_cut,
+            profile_fit=True,
+            adjust_center=True,
+            adjust_shape=False,
+        )
+
+        offsets = {}
+        if diagnostics is not None:
+            for i, diag in zip(indices, diagnostics):
+                offset = np.asarray(diag["offset"], dtype=float)
+                if np.all(np.isfinite(offset)) and np.any(offset != 0):
+                    offsets[i] = offset
+
+        if mtd.doesExist(subset):
+            DeleteWorkspace(Workspace=subset)
+
+        return offsets
 
     def expected_structure_factors(self, peaks_ws):
         """

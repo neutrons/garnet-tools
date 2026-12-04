@@ -2453,8 +2453,16 @@ class PeakModel:
         Qx, Qy, Qz = R @ Q
 
         if -4 * np.pi * Qz / np.linalg.norm(Q) ** 2 > 0:
+            pk = mtd[self.peaks].getPeak(no)
+            # with a distance the detector position is placed along the new
+            # direction instead of ray-traced, which would snap Q to the
+            # nearest pixel and undo much of a sub-pixel re-centering
+            L2 = pk.getL2()
             try:
-                mtd[self.peaks].getPeak(no).setQSampleFrame(V3D(c0, c1, c2))
+                if np.isfinite(L2) and L2 > 0:
+                    pk.setQSampleFrame(V3D(c0, c1, c2), L2)
+                else:
+                    pk.setQSampleFrame(V3D(c0, c1, c2))
             except Exception as e:
                 print("Exception re-centering: {}".format(e))
                 return False

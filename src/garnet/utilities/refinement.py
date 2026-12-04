@@ -588,12 +588,8 @@ class NuclearStructureRefinement:
             + "-".join(["run_{}".format(i) for i in range(n - 1)]),
         )
 
-        for i in range(2):
-            params.add(
-                "norm_{}".format(i),
-                value=0.0,
-                vary=True,
-            )
+        # wavelength-spectrum curvature, see normalization_correction
+        params.add("norm_b", value=0.0, min=-1.0, max=1.0, vary=True)
 
     def add_twin_parameters(self, params):
         """
@@ -671,7 +667,7 @@ class NuclearStructureRefinement:
             [params["run_{}".format(i)].value for i in range(len(self.runs))]
         )
 
-        norm = np.array([params["norm_{}".format(i)].value for i in range(2)])
+        norm = np.array([params["norm_b"].value])
 
         off = np.array(
             [
@@ -783,6 +779,10 @@ class NuclearStructureRefinement:
         self.lamda = np.array(lamdas)[mask]
         self.two_theta = np.array(two_thetas)[mask]
         self.Tbar = np.zeros_like(lamdas)[mask]
+
+        # fixed reference of the spectrum correction, so it carries no
+        # overall scale and stays the same when all peaks are corrected
+        self.lamda2_ref = np.mean(self.lamda**2)
 
         self.ri_hat = np.array(ri_hat)[mask]
         self.sf_hat = np.array(sf_hat)[mask]
@@ -1254,7 +1254,10 @@ class NuclearStructureRefinement:
           4. Wobble only.
           5. Detector scales (optional).
           6. Run/orientation scales (optional).
-          7. Normalization scales (optional).
+          7. Wavelength spectrum (optional).
+
+        The spectrum term is also refined with the absorption in stage 2,
+        as both depend on wavelength.
         """
         self.initialize_correction(ext_model)
 
@@ -1303,7 +1306,7 @@ class NuclearStructureRefinement:
             # --- Stage 2: absorption only
             self._minimize_stage(
                 self.objective_correction,
-                {"coeff_": abs_corr},
+                {"coeff_": abs_corr, "norm_": norm_corr},
                 "Stage 2 (absorption)",
                 i + 1,
                 n_iter,
@@ -1314,6 +1317,8 @@ class NuclearStructureRefinement:
             p = self.extract_parameters(self.params)
             coeffs = p["coeffs"]
             y_abs = self.absorption_correction(coeffs)
+            if norm_corr:
+                y_norm = self.normalization_correction(p["norm"])
             self.y = y_abs * y_off * y_ext * y_norm * y_dets * y_runs
 
             # --- Stage 3: extinction only
@@ -1384,7 +1389,7 @@ class NuclearStructureRefinement:
             self._minimize_stage(
                 self.objective_correction,
                 {"norm_": norm_corr},
-                "Stage 7 (normalization)",
+                "Stage 7 (wavelength spectrum)",
                 i + 1,
                 n_iter,
                 report and norm_corr,
@@ -1473,7 +1478,7 @@ class NuclearStructureRefinement:
             )
 
         print("")
-        print("norm : {:6.4f} {:6.4f}".format(*norm))
+        print("spectrum b : {:7.4f} 1/A^2".format(*norm))
         print("")
 
         b, c, rx, ry = off
@@ -1964,9 +1969,29 @@ class NuclearStructureRefinement:
         plt.close(fig)
 
     def normalization_correction(self, params):
-        muRs, muRa = params
-        muR = muRs + muRa * self.lamda / 1.8
-        return 1 / self.spherical_absorption_correction(muR, self.two_theta)
+        """
+        Residual wavelength dependence of the incident spectrum left by the
+        vanadium normalization, as exp(-b (lambda^2 - <lambda^2>)).
+
+        It depends on wavelength only, so it is not degenerate with the
+        displacement parameters (which depend on d) and, unlike extinction,
+        does not depend on intensity. The mean square wavelength of the
+        refined peaks is the reference, so b carries no overall scale.
+
+        Parameters
+        ----------
+        params : array-like
+            Curvature b, in 1/A^2.
+
+        Returns
+        -------
+        y : ndarray
+            Correction factor per peak.
+
+        """
+
+        (b,) = params
+        return np.exp(-b * (self.lamda**2 - self.lamda2_ref))
 
     def beam_weights(self, sample_points, G, ds, bx, by, sigma):
         """

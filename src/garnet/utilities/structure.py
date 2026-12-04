@@ -35,6 +35,7 @@ class StructureAnalysis:
             "VVector": [1, 0, 0],
             "ThicknessWidthHeight": [0, 0, 0],
             "Refine": True,
+            "WavelengthCorrection": False,
             "ControlSoftware": "EPICS",
             "Intensity": "3D",
         }
@@ -64,6 +65,8 @@ class StructureAnalysis:
         self.refine_abs = False
         if self.space_group is not None and self.sites is not None:
             self.refine_abs = defaults.get("Refine")
+
+        self.refine_lam = bool(defaults.get("WavelengthCorrection"))
 
         self.chemical_formula = defaults.get("ChemicalFormula")
         self.z = defaults.get("ZParameter")
@@ -176,6 +179,7 @@ class StructureAnalysis:
         nuclear.refine(
             n_iter=n_iter,
             abs_corr=self.refine_abs,
+            norm_corr=self.refine_lam,
             ext_model=self.ext_model,
         )
         nuclear.plot_result()

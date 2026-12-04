@@ -57,7 +57,7 @@ _DEFAULT_UISO = 0.005
 
 # center-only refinement: at most this many fits per peak, stopping once no
 # center moves by more than the tolerance (1/A)
-_CENTER_ITERATIONS = 5
+_CENTER_ITERATIONS = 1
 _CENTER_TOLERANCE = 2e-3
 
 INTEGRATION = os.path.abspath(__file__)

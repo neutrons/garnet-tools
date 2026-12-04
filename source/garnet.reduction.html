@@ -4505,7 +4505,7 @@ shape is held closer to the reference ellipsoid. Default 1.</p>
 <span id="garnet-reduction-integration-module"></span><h2>garnet.reduction.integration module<a class="headerlink" href="#module-garnet.reduction.integration" title="Link to this heading">#</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="garnet.reduction.integration.Integration">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">Integration</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L68-L1919"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">Integration</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L68-L2035"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">PeakProjection</span></code></p>
 <dl class="field-list simple">
 <dt class="field-odd">Attributes<span class="colon">:</span></dt>
@@ -4575,22 +4575,25 @@ shape is held closer to the reference ellipsoid. Default 1.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#garnet.reduction.integration.Integration.radial_info" title="garnet.reduction.integration.Integration.radial_info"><code class="xref py py-obj docutils literal notranslate"><span class="pre">radial_info</span></code></a>(result)</p></td>
 <td><p>Diagnostic entries of a radial fit, NaN where there is none or it failed, so that every peak logs the same keys.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#garnet.reduction.integration.Integration.refine_peak_shapes" title="garnet.reduction.integration.Integration.refine_peak_shapes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refine_peak_shapes</span></code></a>(peaks, data_ws, peaks_ws, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#garnet.reduction.integration.Integration.refine_peak_centers" title="garnet.reduction.integration.Integration.refine_peak_centers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refine_peak_centers</span></code></a>(peaks, data_ws, ...)</p></td>
+<td><p>Refine the centers of some peaks with their shapes held, on a copy of the peaks table.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#garnet.reduction.integration.Integration.refine_peak_shapes" title="garnet.reduction.integration.Integration.refine_peak_shapes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refine_peak_shapes</span></code></a>(peaks, data_ws, peaks_ws, ...)</p></td>
 <td><p>Observed peak shapes for the resolution model, without binning: starting from each peak's prior ellipsoid, the center and shape of every strong enough peak are refined by a profile fit normalized by flux and solid angle, so they are those of the intensity rather than of the counts.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#garnet.reduction.integration.Integration.resolution_name" title="garnet.reduction.integration.Integration.resolution_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolution_name</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#garnet.reduction.integration.Integration.resolution_name" title="garnet.reduction.integration.Integration.resolution_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolution_name</span></code></a>()</p></td>
 <td><p>Minimum d-spacing and starting radii</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">save_timing</span></code>()</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">save_timing</span></code>()</p></td>
 <td><p>Save the timings of this process (in the diagnostics directory, which is cleared at the start of each reduction), for <code class="docutils literal notranslate"><span class="pre">write_timing</span></code> to combine.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#garnet.reduction.integration.Integration.structure_factor_prior_scales" title="garnet.reduction.integration.Integration.structure_factor_prior_scales"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structure_factor_prior_scales</span></code></a>(peaks_ws)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#garnet.reduction.integration.Integration.structure_factor_prior_scales" title="garnet.reduction.integration.Integration.structure_factor_prior_scales"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structure_factor_prior_scales</span></code></a>(peaks_ws)</p></td>
 <td><p>Factor scaling the widths of each peak's ellipsoid fit prior, from how strong its reflection is expected to be: its log squared structure factor, clipped between the _F2_PERCENTILES of the reflections with any, maps linearly onto _MIN_PRIOR_SCALE to 1.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#garnet.reduction.integration.Integration.write_radial_diagnostics" title="garnet.reduction.integration.Integration.write_radial_diagnostics"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_radial_diagnostics</span></code></a>(peaks_ws, results, run)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#garnet.reduction.integration.Integration.write_radial_diagnostics" title="garnet.reduction.integration.Integration.write_radial_diagnostics"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_radial_diagnostics</span></code></a>(peaks_ws, results, run)</p></td>
 <td><p>Write the radial fits with the 3D integration (the count or the profile fit), for comparison, to a diagnostic table, and plot the strongest.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_timing</span></code>()</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_timing</span></code>()</p></td>
 <td><p>Combine the timings saved by every process into <code class="docutils literal notranslate"><span class="pre">&lt;OutputName&gt;_timing.txt</span></code>, with each step's total over all runs and its mean per run, and remove them.</p></td>
 </tr>
 </tbody>
@@ -4724,7 +4727,7 @@ shape is held closer to the reference ellipsoid. Default 1.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="garnet.reduction.integration.Integration.expected_structure_factors">
-<span class="sig-name descname"><span class="pre">expected_structure_factors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1232-L1323"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.expected_structure_factors" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">expected_structure_factors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1348-L1439"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.expected_structure_factors" title="Link to this definition">#</a></dt>
 <dd><p>Each peak’s squared structure factor, from the structure in the
 plan’s Material (SpaceGroup and Sites, with TwinLaws if any, the
 twin domains weighted equally) and the peaks’ lattice. Satellites,
@@ -4749,7 +4752,7 @@ structure.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="garnet.reduction.integration.Integration.extract_peak_counts">
-<span class="sig-name descname"><span class="pre">extract_peak_counts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_cut</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_bins</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">peak_indices</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">event_ws</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'data'</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1707-L1773"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.extract_peak_counts" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">extract_peak_counts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_cut</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_bins</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">peak_indices</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">event_ws</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'data'</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1823-L1889"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.extract_peak_counts" title="Link to this definition">#</a></dt>
 <dd><p>Obtain raw event counts in an axis-aligned Q-sample box around
 each peak, binned straight from the events (without converting to
 MD), without normalization or ellipsoid fitting.</p>
@@ -4800,7 +4803,7 @@ weighted event counts), “Q0”, “Q1”, “Q2” (bin centers), “Q”,
 
 <dl class="py method">
 <dt class="sig sig-object py" id="garnet.reduction.integration.Integration.fit_radial_profiles">
-<span class="sig-name descname"><span class="pre">fit_radial_profiles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">res</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_cut</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1457-L1524"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.fit_radial_profiles" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">fit_radial_profiles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">res</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_cut</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1573-L1640"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.fit_radial_profiles" title="Link to this definition">#</a></dt>
 <dd><p>Fit each peak’s profile along Q only, summed over a disc across it
 of six of the resolution model’s transverse standard deviations, so
 that a peak split by misoriented grains (whose parts have the same
@@ -4873,7 +4876,7 @@ run logs the same keys.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="garnet.reduction.integration.Integration.integrate_peaks_normalized">
-<span class="sig-name descname"><span class="pre">integrate_peaks_normalized</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">res</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_cut</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">radial</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1367-L1455"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.integrate_peaks_normalized" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">integrate_peaks_normalized</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">res</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_cut</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">radial</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1483-L1571"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.integrate_peaks_normalized" title="Link to this definition">#</a></dt>
 <dd><p>Quick integration of every peak: the events in its resolution
 ellipsoid less those in the equal-volume shell around it, already
 normalized by flux and solid angle by IntegratePeaksShapeMD.</p>
@@ -4959,7 +4962,7 @@ background shell.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="garnet.reduction.integration.Integration.plot_peak_shape_diagnostics">
-<span class="sig-name descname"><span class="pre">plot_peak_shape_diagnostics</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">res</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_cut</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_bins</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1775-L1919"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.plot_peak_shape_diagnostics" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">plot_peak_shape_diagnostics</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">res</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_cut</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_bins</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1891-L2035"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.plot_peak_shape_diagnostics" title="Link to this definition">#</a></dt>
 <dd><p>Per-peak diagnostic figure: raw counts box (from
 <cite>extract_peak_counts</cite>) with the observed (whatever ellipsoid
 shape is currently stored on the peak, e.g. from
@@ -4998,7 +5001,7 @@ produced the peak’s stored shape.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="garnet.reduction.integration.Integration.plot_radial_profiles">
-<span class="sig-name descname"><span class="pre">plot_radial_profiles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">results</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">I_counts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_max</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">100</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1647-L1705"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.plot_radial_profiles" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">plot_radial_profiles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">results</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">I_counts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_max</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">100</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1763-L1821"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.plot_radial_profiles" title="Link to this definition">#</a></dt>
 <dd><p>Plot the radial profile fits of the strongest peaks (radial I/sigma
 at least 10, at most n_max of them), one image per peak in the plots
 directory.</p>
@@ -5030,7 +5033,7 @@ directory.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="garnet.reduction.integration.Integration.radial_info">
-<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">radial_info</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1526-L1562"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.radial_info" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">radial_info</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1642-L1678"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.radial_info" title="Link to this definition">#</a></dt>
 <dd><p>Diagnostic entries of a radial fit, NaN where there is none or it
 failed, so that every peak logs the same keys.</p>
 <dl class="field-list simple">
@@ -5051,8 +5054,43 @@ failed, so that every peak logs the same keys.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="garnet.reduction.integration.Integration.refine_peak_centers">
+<span class="sig-name descname"><span class="pre">refine_peak_centers</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">indices</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">radii</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">directions</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_cut</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1270-L1346"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.refine_peak_centers" title="Link to this definition">#</a></dt>
+<dd><p>Refine the centers of some peaks with their shapes held, on a copy
+of the peaks table.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>peaks</strong><span class="classifier">PeaksModel</span></dt><dd><p>Peaks model, to integrate with.</p>
+</dd>
+<dt><strong>data_ws</strong><span class="classifier">str</span></dt><dd><p>Name of the event workspace.</p>
+</dd>
+<dt><strong>peaks_ws</strong><span class="classifier">str</span></dt><dd><p>Name of peaks table.</p>
+</dd>
+<dt><strong>indices</strong><span class="classifier">list of int</span></dt><dd><p>Peaks to re-center.</p>
+</dd>
+<dt><strong>radii, directions</strong><span class="classifier">list</span></dt><dd><p>Each peak’s (all peaks’) prior ellipsoid, as from
+<cite>model_ellipsoids</cite>.</p>
+</dd>
+<dt><strong>r_cut</strong><span class="classifier">float</span></dt><dd><p>Radius of the region around each peak.</p>
+</dd>
+<dt><strong>scale</strong><span class="classifier">float</span></dt><dd><p>Containment radius of a standard deviation.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>offsets</strong><span class="classifier">dict</span></dt><dd><p>Center offset (Q-lab) of each peak index whose fit found a
+finite, nonzero one.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="garnet.reduction.integration.Integration.refine_peak_shapes">
-<span class="sig-name descname"><span class="pre">refine_peak_shapes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prior_res</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_cut</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1133-L1230"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.refine_peak_shapes" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">refine_peak_shapes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prior_res</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_cut</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1133-L1268"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.refine_peak_shapes" title="Link to this definition">#</a></dt>
 <dd><p>Observed peak shapes for the resolution model, without binning:
 starting from each peak’s prior ellipsoid, the center and shape of
 every strong enough peak are refined by a profile fit normalized by
@@ -5102,7 +5140,7 @@ them.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="garnet.reduction.integration.Integration.structure_factor_prior_scales">
-<span class="sig-name descname"><span class="pre">structure_factor_prior_scales</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1325-L1365"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.structure_factor_prior_scales" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">structure_factor_prior_scales</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1441-L1481"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.structure_factor_prior_scales" title="Link to this definition">#</a></dt>
 <dd><p>Factor scaling the widths of each peak’s ellipsoid fit prior, from
 how strong its reflection is expected to be: its log squared
 structure factor, clipped between the _F2_PERCENTILES of the
@@ -5151,7 +5189,7 @@ Reflections with none, such as satellites, get _MIN_PRIOR_SCALE.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="garnet.reduction.integration.Integration.write_radial_diagnostics">
-<span class="sig-name descname"><span class="pre">write_radial_diagnostics</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">results</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1564-L1645"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.write_radial_diagnostics" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">write_radial_diagnostics</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peaks_ws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">results</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/neutrons/garnet-tools/blob/main/src/garnet/reduction/integration.py#L1680-L1761"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#garnet.reduction.integration.Integration.write_radial_diagnostics" title="Link to this definition">#</a></dt>
 <dd><p>Write the radial fits with the 3D integration (the count or the
 profile fit), for comparison, to a diagnostic table, and plot the
 strongest.</p>
@@ -10288,6 +10326,7 @@ their uncertainties.</p>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#garnet.reduction.integration.Integration.predict_add_satellite_peaks"><code class="docutils literal notranslate"><span class="pre">Integration.predict_add_satellite_peaks()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#garnet.reduction.integration.Integration.predict_all_peaks"><code class="docutils literal notranslate"><span class="pre">Integration.predict_all_peaks()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#garnet.reduction.integration.Integration.radial_info"><code class="docutils literal notranslate"><span class="pre">Integration.radial_info()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#garnet.reduction.integration.Integration.refine_peak_centers"><code class="docutils literal notranslate"><span class="pre">Integration.refine_peak_centers()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#garnet.reduction.integration.Integration.refine_peak_shapes"><code class="docutils literal notranslate"><span class="pre">Integration.refine_peak_shapes()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#garnet.reduction.integration.Integration.resolution_name"><code class="docutils literal notranslate"><span class="pre">Integration.resolution_name()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#garnet.reduction.integration.Integration.structure_factor_prior_scales"><code class="docutils literal notranslate"><span class="pre">Integration.structure_factor_prior_scales()</span></code></a></li>

@@ -1857,8 +1857,8 @@ class RadialProfilePlot(BasePlot):
             1, 2, figsize=(6.4 * 2, 4.8), layout="constrained"
         )
 
-        # the fit, counts and background in the first colors of Set2
-        colors = plt.get_cmap("Set2").colors
+        # the fit, counts and background in the first default (tab10) colors
+        colors = plt.get_cmap("tab10").colors
         ax = self.ax_r
         self.total = ax.stairs([0], [0, 1], color=colors[0], label="fit")
         self.errors = ax.vlines([], [], [], color=colors[1], linewidth=1)

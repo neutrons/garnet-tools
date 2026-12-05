@@ -320,6 +320,13 @@ class Integration(PeakProjection):
                 for i in range(peak.get_number_peaks())
             }
 
+            # where the UB put each peak, before any centering, to show in
+            # the shape diagnostics how far each one has moved
+            self.predicted_centers = {
+                peak.get_hklmnp(i): np.array(peak.get_sample_Q(i))
+                for i in range(peak.get_number_peaks())
+            }
+
             timer.lap("predict peaks")
 
             if self.params["OptimizePeaks"]:
@@ -1935,6 +1942,11 @@ class Integration(PeakProjection):
 
             label = "peak {} (S/N={:.1f})".format(i, sig_noise)
 
+            # the instrument configuration's guess at the UB's prediction
+            c_pred = getattr(self, "predicted_centers", {}).get(
+                peak.get_hklmnp(i), (c0, c1, c2)
+            )
+
             grid = {
                 "Q0": info["Q0"],
                 "Q1": info["Q1"],
@@ -1957,7 +1969,7 @@ class Integration(PeakProjection):
                         "label": label + " -- prior vs. observed",
                         "ellipses": [
                             {
-                                "center": (c0, c1, c2),
+                                "center": tuple(c_pred),
                                 "S": S_prior,
                                 "label": "instrument config guess",
                                 "color": "white",

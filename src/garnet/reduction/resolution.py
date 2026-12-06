@@ -371,8 +371,6 @@ class PeakShapePlot:
                 ax.set_xlabel("${}$ [$\\AA^{{-1}}$]".format(lab_a))
                 if k > 0:
                     ax.set_ylabel("${}$ [$\\AA^{{-1}}$]".format(lab_b))
-                if row == 0:
-                    ax.set_title("{} vs {}".format(lab_a, lab_b))
 
         seen = set()
         handles = []

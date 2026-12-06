@@ -1741,11 +1741,12 @@ class Integration(PeakProjection):
                     print("radial profile plots failed:")
                     traceback.print_exc()
 
-    def plot_radial_profiles(self, peaks_ws, results, I_counts, n_max=100):
+    def plot_radial_profiles(self, peaks_ws, results, I_counts, n_max=None):
         """
-        Plot the radial profile fits of the strongest peaks (radial I/sigma
-        at least 10, at most n_max of them), one image per peak in the plots
-        directory.
+        Plot the radial profile fits of every peak that has one, however
+        weak, so that a peak strong in 3D but weak along Q is seen, one
+        image per peak in the plots directory, strongest radial I/sigma
+        first.
 
         Parameters
         ----------
@@ -1756,7 +1757,7 @@ class Integration(PeakProjection):
         I_counts : list
             Intensities of the count integration, for comparison.
         n_max : int, optional
-            Largest number of peaks to plot. The default is 100.
+            Largest number of peaks to plot. The default, None, plots all.
 
         """
 
@@ -1766,19 +1767,19 @@ class Integration(PeakProjection):
             (r["intensity"] / r["sigma"] if r["sigma"] > 0 else 0.0)
             for r in results
         ]
-        strong = [
+        plotted = [
             int(i)
-            for i in np.argsort(sig_noise)[::-1][:n_max]
-            if sig_noise[i] >= 10 and "profile" in results[i]
-        ]
-        if not strong:
+            for i in np.argsort(sig_noise)[::-1]
+            if "profile" in results[i]
+        ][:n_max]
+        if not plotted:
             return
 
         orig_d = getattr(self, "orig_d", {})
         containment = np.sqrt(_CONTAINMENT_SCALE_3D)
 
         radial_plot = RadialProfilePlot()
-        for i in strong:
+        for i in plotted:
             result = results[i]
             ratio = (
                 result["intensity"] / I_counts[i] if I_counts[i] else np.nan

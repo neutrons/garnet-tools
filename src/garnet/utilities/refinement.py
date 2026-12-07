@@ -523,6 +523,10 @@ class NuclearStructureRefinement:
 
         vol = np.pi / 6 * self.thickness * self.width * self.height
 
+        # the volume of the sample as given, which a volume tolerance
+        # holds the refined absorption ellipsoid to
+        self.nominal_volume = vol
+
         width_thickness_ratio = self.width / self.thickness
         height_thickness_ratio = self.height / self.thickness
 
@@ -1165,7 +1169,39 @@ class NuclearStructureRefinement:
 
         wr = (scale * I_calc - self.I_obs) / self.sig
 
+        penalty = self.volume_penalty(coeffs)
+        if penalty is not None:
+            wr = np.append(wr, penalty)
+
         return wr
+
+    def volume_penalty(self, coeffs):
+        """
+        Residual of a log-normal prior on the absorption ellipsoid's volume
+        about the sample's given volume, whose standard deviation is the
+        logarithm of the volume tolerance: a volume that factor off adds
+        one to the chi-squared. Without a tolerance (or a given volume),
+        None. It keeps the absorption from growing the sample to take up
+        a wavelength dependence that is not absorption.
+
+        Parameters
+        ----------
+        coeffs : array-like
+            Absorption ellipsoid coefficients (the volume fourth).
+
+        Returns
+        -------
+        penalty : float or None
+            The prior's residual.
+
+        """
+
+        tolerance = getattr(self, "volume_tolerance", None)
+        nominal = getattr(self, "nominal_volume", None)
+        if not tolerance or tolerance <= 1 or not nominal or nominal <= 0:
+            return None
+
+        return np.log(coeffs[3] / nominal) / np.log(tolerance)
 
     def _minimize_stage(
         self,
@@ -1225,6 +1261,7 @@ class NuclearStructureRefinement:
         out = Minimizer(objective, params, **kw)
         result = out.minimize(method="leastsq", max_nfev=100)
         self.params = result.params
+        self.last_result = result
 
         if report:
             print(f"Iteration {iter_num}/{n_iter} - {stage_name}")
@@ -1243,6 +1280,7 @@ class NuclearStructureRefinement:
         run_corr=False,
         norm_corr=False,
         ext_model="shelx",
+        volume_tolerance=None,
     ):
         """
         Iterative refinement protocol: 7 stages per iteration.
@@ -1258,7 +1296,15 @@ class NuclearStructureRefinement:
 
         The spectrum term is also refined with the absorption in stage 2,
         as both depend on wavelength.
+
+        With a volume_tolerance (a factor above 1), the absorption
+        ellipsoid's volume is held to the sample's given volume by a
+        log-normal prior of that width (see `volume_penalty`).
+
+        The refined corrections are written to the output's
+        "_corrections.txt".
         """
+        self.volume_tolerance = volume_tolerance
         self.initialize_correction(ext_model)
 
         struct_params = ["_uval", "_bval", "_occ"]
@@ -1417,8 +1463,70 @@ class NuclearStructureRefinement:
 
         self.plot_hkl_families()
         self.save_corrected_peaks()
+        self.save_corrections(det_corr, run_corr)
+
+    def save_corrections(self, det_corr=False, run_corr=False):
+        """
+        Write the refined corrections, as reported after the last stage,
+        to the output's "_corrections.txt", with the sample's given and
+        refined sizes and the agreement.
+
+        """
+
+        result = getattr(self, "last_result", None)
+        if result is None:
+            return
+
+        p = self.extract_parameters(result.params)
+        coeffs = p["coeffs"]
+        ellip = self.absorption_ellipsoid.ellipsoid_parameters(coeffs)
+        thickness, width, height = ellip[3:]
+
+        lines = self.report_lines(result, det_corr, run_corr)
+        lines += [
+            "given size (mm) : {:.4f} {:.4f} {:.4f}".format(
+                10 * self.thickness, 10 * self.width, 10 * self.height
+            ),
+            "refined size (mm) : {:.4f} {:.4f} {:.4f}".format(
+                10 * thickness, 10 * width, 10 * height
+            ),
+        ]
+        nominal = getattr(self, "nominal_volume", None)
+        if nominal:
+            lines.append(
+                "refined / given volume : {:.4g}".format(coeffs[3] / nominal)
+            )
+        tolerance = getattr(self, "volume_tolerance", None)
+        lines.append("volume tolerance : {}".format(tolerance))
+        mu = attenuation_coefficient(self.material, 1.8)[0]
+        lines.append("mu (1.8 A) : {:.4f} 1/cm".format(mu))
+        T = getattr(self, "T", None)
+        if T is not None and np.size(T) > 0:
+            lines.append(
+                "transmission : {:.4f} - {:.4f}".format(
+                    np.nanmin(T), np.nanmax(T)
+                )
+            )
+        if hasattr(self, "R_ref"):
+            lines.append("R = {:.2f}%".format(self.R_ref))
+
+        output = os.path.splitext(self.filename)[0]
+        with open(output + "_corrections.txt", "w") as f:
+            f.write("\n".join(lines) + "\n")
 
     def report(self, result, det_corr, run_corr):
+        print("\n".join(self.report_lines(result, det_corr, run_corr)))
+
+    def report_lines(self, result, det_corr, run_corr):
+        """
+        The refined corrections and structure after a stage, as lines of
+        text.
+
+        """
+
+        lines = []
+        print = lines.append
+
         params = result.params
         print("χ² = {:.2f}".format(result.chisqr))
         print("χ²/dof = {:.2f}\n".format(result.redchi))
@@ -1494,6 +1602,8 @@ class NuclearStructureRefinement:
             for i in range(len(self.banks)):
                 print("{:} | {:6.4f}".format(self.banks[i], dets[i]))
             print("")
+
+        return lines
 
     def calculate_statistics(self, cutoff):
         p = self.extract_parameters(self.params)

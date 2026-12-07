@@ -3028,6 +3028,19 @@ class LaueData(BaseDataModel):
                 PreserveEvents=False,
             )
 
+            # GroupDetectors needs common bins; a background stored in a
+            # non-TOF unit (e.g. ragged d-spacing events) leaves them ragged.
+            # bkg_lite only carries zeros, so a single common bin suffices.
+            if not mtd["bkg_lite"].isCommonBins():
+                x = mtd["bkg"].extractX()
+                x_min, x_max = np.nanmin(x), np.nanmax(x)
+                Rebin(
+                    InputWorkspace="bkg_lite",
+                    OutputWorkspace="bkg_lite",
+                    Params=[x_min, x_max - x_min, x_max],
+                    PreserveEvents=False,
+                )
+
             inst = mtd["bkg"].getInstrument()
 
             n_det_van = inst.getNumberDetectors()

@@ -68,6 +68,11 @@ class StructureAnalysis:
 
         self.refine_lam = bool(defaults.get("WavelengthCorrection"))
 
+        # factor by which the refined absorption ellipsoid's volume may
+        # differ from the sample's given volume (one standard deviation of
+        # a log-normal prior); None leaves the volume free
+        self.volume_tolerance = defaults.get("VolumeTolerance")
+
         self.chemical_formula = defaults.get("ChemicalFormula")
         self.z = defaults.get("ZParameter")
         self.uvector = defaults.get("UVector")
@@ -181,6 +186,7 @@ class StructureAnalysis:
             abs_corr=self.refine_abs,
             norm_corr=self.refine_lam,
             ext_model=self.ext_model,
+            volume_tolerance=self.volume_tolerance,
         )
         nuclear.plot_result()
         nuclear.plot_sample_shape()
